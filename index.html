@@ -601,14 +601,17 @@
         }
 
         async function handleReserveClick(id) {
+            if (!currentUser) {
+                showToast("Connexion Firebase indisponible : réservation non enregistrée.");
+                return;
+            }
             const item = state.items.find(i => i.id === String(id));
             if (!item) return;
             if (item.reserved) {
                 try {
-                    if (currentUser) await updateDoc(doc(itemsCol, String(id)), { reserved: false, reservedBy: "" });
-                    else { item.reserved = false; item.reservedBy = ""; renderItems(); }
+                    await updateDoc(doc(itemsCol, String(id)), { reserved: false, reservedBy: "" });
                     showToast("Réservation annulée.");
-                } catch { showToast("Erreur lors de l'annulation."); }
+                } catch (err) { showFirestoreError("annulation de la réservation", err); }
             } else {
                 state.reservingId = String(id);
                 document.getElementById('reserve-item-title').textContent = item.title;
@@ -631,26 +634,25 @@
             e.preventDefault();
             const name = document.getElementById('reserve-name').value.trim();
             if (!name || !state.reservingId) return;
+            if (!currentUser) {
+                showToast("Connexion Firebase indisponible : réservation non enregistrée.");
+                return;
+            }
             const targetId = state.reservingId;
-            closeReserveModal();
             try {
-                if (currentUser) await updateDoc(doc(itemsCol, String(targetId)), { reserved: true, reservedBy: name });
-                else {
-                    const item = state.items.find(i => i.id === String(targetId));
-                    if (item) { item.reserved = true; item.reservedBy = name; renderItems(); }
-                }
+                await updateDoc(doc(itemsCol, String(targetId)), { reserved: true, reservedBy: name });
+                closeReserveModal();
                 showToast(`Réservé par ${name} !`);
-            } catch { showToast("Erreur lors de la réservation."); }
+            } catch (err) { showFirestoreError("réservation", err); }
         }
 
         async function toggleFavorite(id) {
-            if (!state.isAdmin) return;
+            if (!state.isAdmin || !currentUser) return;
             const item = state.items.find(i => i.id === String(id));
             if (!item) return;
             try {
-                if (currentUser) await updateDoc(doc(itemsCol, String(id)), { favorite: !item.favorite });
-                else { item.favorite = !item.favorite; renderItems(); }
-            } catch { showToast("Erreur de mise à jour."); }
+                await updateDoc(doc(itemsCol, String(id)), { favorite: !item.favorite });
+            } catch (err) { showFirestoreError("mise à jour du coup de cœur", err); }
         }
 
         function openCustomizeDrawer() {
@@ -698,6 +700,10 @@
 
         async function handleAddItem(e) {
             e.preventDefault();
+            if (!currentUser) {
+                showToast("Connexion Firebase indisponible : envie non enregistrée.");
+                return;
+            }
             const newId = String(Date.now());
             const newItem = {
                 id: newId,
@@ -712,12 +718,11 @@
                 reservedBy: "",
                 createdAt: Date.now()
             };
-            closeAddModal();
             try {
-                if (currentUser) await setDoc(doc(itemsCol, newId), newItem);
-                else { state.items.unshift(newItem); renderItems(); }
+                await setDoc(doc(itemsCol, newId), newItem);
+                closeAddModal();
                 showToast("Nouvelle envie ajoutée !");
-            } catch { showToast("Erreur lors de l'ajout."); }
+            } catch (err) { showFirestoreError("ajout de l'envie", err); }
         }
 
         // Copie moderne du lien (compatible iOS Safari, Chrome, Firefox, Edge, Brave)
@@ -749,18 +754,40 @@
             toastTimeout = setTimeout(() => toast.classList.add('opacity-0', 'translate-y-4'), 2500);
         }
 
+        function showFirestoreError(action, error) {
+            console.error(`Erreur Firestore lors de ${action} :`, error);
+            const messages = {
+                'permission-denied': "Accès Firestore refusé : vérifiez les règles de sécurité.",
+                'unauthenticated': "Connexion requise pour accéder aux données Firestore.",
+                'unavailable': "Firestore est indisponible : vérifiez votre connexion réseau.",
+                'failed-precondition': "Firestore n'est pas prêt : vérifiez que la base de données est créée."
+            };
+            const reason = messages[error?.code] || `Erreur Firestore (${error?.code || 'inconnue'}).`;
+            showToast(`Échec ${action} : ${reason}`);
+        }
+
         async function initApp() {
             let unsubscribeSnapshot = null;
 
             onAuthStateChanged(auth, async (user) => {
                 if (!user) {
+                    currentUser = null;
+                    state.isAdmin = false;
+                    updateAdminUI();
+                    setViewMode('guest');
                     // Aucun utilisateur : on connecte automatiquement en anonyme pour les proches
                     try {
                         await signInAnonymously(auth);
-                    } catch {
+                    } catch (err) {
+                        currentUser = null;
                         state.items = [...defaultItems];
                         updateAdminUI();
                         renderItems();
+                        console.error("Erreur de connexion anonyme Firebase :", err);
+                        const message = err?.code === 'auth/operation-not-allowed'
+                            ? "Activez la connexion anonyme dans Firebase Authentication."
+                            : `Connexion invitée impossible (${err?.code || 'erreur inconnue'}).`;
+                        showToast(message);
                     }
                     return;
                 }
@@ -776,7 +803,11 @@
                 unsubscribeSnapshot = onSnapshot(itemsCol, async (snapshot) => {
                     if (snapshot.empty && !initialized) {
                         initialized = true;
-                        for (const item of defaultItems) await setDoc(doc(itemsCol, item.id), item);
+                        try {
+                            await Promise.all(defaultItems.map(item => setDoc(doc(itemsCol, item.id), item)));
+                        } catch (err) {
+                            showFirestoreError("initialisation de la liste", err);
+                        }
                         return;
                     }
                     initialized = true;
@@ -785,9 +816,10 @@
                     loaded.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
                     state.items = loaded;
                     renderItems();
-                }, () => {
+                }, (err) => {
                     state.items = [...defaultItems];
                     renderItems();
+                    showFirestoreError("lecture de la liste", err);
                 });
             });
         }
