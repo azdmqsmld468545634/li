@@ -330,7 +330,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, updateDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, updateDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // REMPLACER PAR VOS CLÉS FIREBASE POUR LA MISE EN LIGNE SUR GITHUB PAGES :
         const firebaseConfig = typeof __firebase_config !== 'undefined'
@@ -449,7 +449,10 @@
                                     </a>
                                     ${state.viewMode === 'guest'
                                         ? `<button onclick="handleReserveClick('${safeId}')" class="px-3.5 py-1.5 rounded-full text-xs font-medium ${item.reserved ? 'badge-subtle' : 'btn-accent'}">${item.reserved ? 'Annuler' : 'Réserver'}</button>`
-                                        : (state.isAdmin ? `<button onclick="toggleFavorite('${safeId}')" class="p-1.5 rounded-full hover:bg-black/5 text-secondary" aria-label="Coup de cœur"><i data-lucide="star" class="w-4 h-4 ${item.favorite ? 'fill-amber-400 text-amber-400' : ''}"></i></button>` : '')
+                                        : (state.isAdmin ? `<div class="flex items-center gap-1">
+                                            <button onclick="toggleFavorite('${safeId}')" class="p-1.5 rounded-full hover:bg-black/5 text-secondary" aria-label="Coup de cœur"><i data-lucide="star" class="w-4 h-4 ${item.favorite ? 'fill-amber-400 text-amber-400' : ''}"></i></button>
+                                            <button onclick="deleteItem('${safeId}')" class="p-1.5 rounded-full hover:bg-red-50 text-secondary hover:text-red-600" title="Supprimer l'envie" aria-label="Supprimer l'envie"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                                        </div>` : '')
                                     }
                                 </div>
                             </div>
@@ -471,7 +474,10 @@
                                 ${item.price ? `<span class="font-medium text-sm">${escapeHTML(item.price)} €</span>` : ''}
                                 ${state.viewMode === 'guest'
                                     ? `<button onclick="handleReserveClick('${safeId}')" class="px-3.5 py-1.5 rounded-full text-xs font-medium ${item.reserved ? 'badge-subtle' : 'btn-accent'}">${item.reserved ? 'Annuler' : 'Réserver'}</button>`
-                                    : (state.isAdmin ? `<button onclick="toggleFavorite('${safeId}')" class="p-1.5 rounded-full hover:bg-black/5 text-secondary" aria-label="Coup de cœur"><i data-lucide="star" class="w-4 h-4 ${item.favorite ? 'fill-amber-400 text-amber-400' : ''}"></i></button>` : '')
+                                    : (state.isAdmin ? `<div class="flex items-center gap-1">
+                                        <button onclick="toggleFavorite('${safeId}')" class="p-1.5 rounded-full hover:bg-black/5 text-secondary" aria-label="Coup de cœur"><i data-lucide="star" class="w-4 h-4 ${item.favorite ? 'fill-amber-400 text-amber-400' : ''}"></i></button>
+                                        <button onclick="deleteItem('${safeId}')" class="p-1.5 rounded-full hover:bg-red-50 text-secondary hover:text-red-600" title="Supprimer l'envie" aria-label="Supprimer l'envie"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                                    </div>` : '')
                                 }
                             </div>
                         </article>
@@ -655,6 +661,16 @@
             } catch (err) { showFirestoreError("mise à jour du coup de cœur", err); }
         }
 
+        async function deleteItem(id) {
+            if (!state.isAdmin || !currentUser) return;
+            const item = state.items.find(i => i.id === String(id));
+            if (!item || !window.confirm(`Supprimer « ${item.title} » ? Cette action est irréversible.`)) return;
+            try {
+                await deleteDoc(doc(itemsCol, String(id)));
+                showToast("Envie supprimée.");
+            } catch (err) { showFirestoreError("suppression de l'envie", err); }
+        }
+
         function openCustomizeDrawer() {
             const overlay = document.getElementById('customize-overlay');
             const drawer = document.getElementById('customize-drawer');
@@ -828,7 +844,8 @@
             setViewMode, setLayout, setFilter, handleReserveClick, closeReserveModal,
             confirmReserve, toggleFavorite, openCustomizeDrawer, closeCustomizeDrawer,
             setTheme, setFont, openAddModal, closeAddModal, handleAddItem, shareList, showToast,
-            handleAdminButtonClick, closeAdminModal, handleGoogleLogin, handleAdminLogout
+            handleAdminButtonClick, closeAdminModal, handleGoogleLogin, handleAdminLogout,
+            deleteItem
         });
 
         lucide.createIcons();
