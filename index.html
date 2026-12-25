@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#F9F9F8">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <title>Envies — Liste de souhaits épurée</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* Variables de thèmes personnalisables */
+        :root {
+            --bg-main: #F9F9F8;
+            --bg-card: #FFFFFF;
+            --text-primary: #1A1A1A;
+            --text-secondary: #6E6E6A;
+            --border-color: #EAEAE8;
+            --accent: #1A1A1A;
+            --accent-text: #FFFFFF;
+            --font-display: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --badge-bg: #F1F1EF;
+        }
+
+        [data-theme="chaleureux"] {
+            --bg-main: #F6F1EB;
+            --bg-card: #FFFCF9;
+            --text-primary: #2D241E;
+            --text-secondary: #7A695E;
+            --border-color: #E5DCD3;
+            --accent: #B86B4B;
+            --accent-text: #FFFFFF;
+            --badge-bg: #EDE4DC;
+        }
+
+        [data-theme="sauge"] {
+            --bg-main: #F2F5F2;
+            --bg-card: #FFFFFF;
+            --text-primary: #1F2E24;
+            --text-secondary: #5C7062;
+            --border-color: #DCE3DC;
+            --accent: #3F5E4A;
+            --accent-text: #FFFFFF;
+            --badge-bg: #E6ECE6;
+        }
+
+        [data-theme="nocturne"] {
+            --bg-main: #121212;
+            --bg-card: #1C1C1C;
+            --text-primary: #F5F5F4;
+            --text-secondary: #A1A19F;
+            --border-color: #2A2A2A;
+            --accent: #F5F5F4;
+            --accent-text: #121212;
+            --badge-bg: #262626;
+        }
+
+        /* Polices */
+        [data-font="sans"] { --font-display: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+        [data-font="serif"] { --font-display: 'Playfair Display', Georgia, serif; --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+        [data-font="mono"] { --font-display: 'DM Mono', monospace; --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            font-family: var(--font-body);
+            transition: background-color 0.3s ease, color 0.3s ease;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        .font-display { font-family: var(--font-display); }
+        .bg-card { background-color: var(--bg-card); }
+        .text-primary { color: var(--text-primary); }
+        .text-secondary { color: var(--text-secondary); }
+        .border-subtle { border-color: var(--border-color); }
+        .btn-accent {
+            background-color: var(--accent);
+            color: var(--accent-text);
+        }
+        .btn-accent:hover { opacity: 0.9; }
+        .badge-subtle { background-color: var(--badge-bg); color: var(--text-secondary); }
+
+        .item-card {
+            transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s ease, border-color 0.2s ease;
+        }
+        @media (hover: hover) {
+            .item-card:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.08);
+            }
+        }
+
+        /* Évite le zoom automatique sur iOS Safari lors du focus dans un input */
+        @media screen and (max-width: 768px) {
+            input, textarea, select {
+                font-size: 16px !important;
+            }
+        }
+
+        /* Scrollbar discrète */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col" data-theme="minimaliste" data-font="sans">
+
+    <!-- En-tête minimaliste -->
+    <header class="sticky top-0 z-30 border-b border-subtle" style="background-color: rgba(249, 249, 248, 0.88); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);" id="app-header">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <!-- Logo -->
+            <div class="flex items-center gap-2.5 shrink-0">
+                <div class="w-7 h-7 rounded-lg btn-accent flex items-center justify-center">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                </div>
+                <span class="font-display font-semibold tracking-tight text-lg">envies.</span>
+            </div>
+
+            <!-- Bascule Créateur / Proche (Visible uniquement par l'Admin connecté) -->
+            <div id="view-mode-toggle" class="hidden items-center p-1 rounded-full border border-subtle badge-subtle text-xs font-medium">
+                <button onclick="setViewMode('owner')" id="mode-owner" class="px-3 py-1.5 rounded-full transition-all btn-accent">
+                    Ma vue
+                </button>
+                <button onclick="setViewMode('guest')" id="mode-guest" class="px-3 py-1.5 rounded-full transition-all text-secondary hover:text-primary">
+                    Vue Proche
+                </button>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button onclick="shareList()" class="p-2 rounded-full hover:bg-black/5 text-secondary hover:text-primary transition-colors" title="Copier le lien de partage" aria-label="Partager">
+                    <i data-lucide="share-2" class="w-4 h-4"></i>
+                </button>
+                <button onclick="openCustomizeDrawer()" class="p-2 rounded-full hover:bg-black/5 text-secondary hover:text-primary transition-colors" title="Personnaliser le thème" aria-label="Personnaliser">
+                    <i data-lucide="palette" class="w-4 h-4"></i>
+                </button>
+                <button onclick="handleAdminButtonClick()" id="admin-lock-btn" class="p-2 rounded-full hover:bg-black/5 text-secondary hover:text-primary transition-colors" title="Connexion Administrateur" aria-label="Administration">
+                    <i data-lucide="lock" id="admin-lock-icon" class="w-4 h-4"></i>
+                </button>
+                <button onclick="openAddModal()" id="add-item-btn" class="hidden ml-1 px-3.5 py-2 rounded-full btn-accent text-xs font-medium items-center gap-1.5 shadow-sm">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Ajouter</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenu principal -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        <!-- En-tête de la liste -->
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+            <div>
+                <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full badge-subtle text-xs font-medium mb-3">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    <span id="items-count">0 envie</span>
+                    <span id="mode-indicator" class="text-secondary">• Mode Surprise actif</span>
+                </div>
+                <h1 class="font-display text-3xl sm:text-4xl font-semibold tracking-tight mb-2">Mes envies du moment</h1>
+                <p class="text-secondary text-sm sm:text-base max-w-xl">
+                    Une sélection d'idées simples et durables. En <strong>Vue Proche</strong>, cliquez sur « Réserver » pour bloquer un cadeau sans doublon.
+                </p>
+            </div>
+
+            <!-- Filtres & Mise en page -->
+            <div class="flex items-center justify-between md:justify-end gap-3 flex-wrap">
+                <div class="flex items-center gap-1 p-1 rounded-full border border-subtle bg-card text-xs font-medium">
+                    <button onclick="setFilter('all')" data-filter="all" class="filter-btn px-3 py-1.5 rounded-full btn-accent">Tous</button>
+                    <button onclick="setFilter('favorite')" data-filter="favorite" class="filter-btn px-3 py-1.5 rounded-full text-secondary hover:text-primary">Coups de cœur</button>
+                    <button onclick="setFilter('available')" data-filter="available" class="filter-btn px-3 py-1.5 rounded-full text-secondary hover:text-primary">Disponibles</button>
+                </div>
+
+                <div class="flex items-center p-1 rounded-full border border-subtle bg-card">
+                    <button onclick="setLayout('grid')" id="layout-grid" class="p-1.5 rounded-full btn-accent" title="Vue Grille" aria-label="Vue Grille">
+                        <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="setLayout('list')" id="layout-list" class="p-1.5 rounded-full text-secondary hover:text-primary" title="Vue Liste" aria-label="Vue Liste">
+                        <i data-lucide="list" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Grille / Liste des envies -->
+        <div id="wishlist-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8"></div>
+    </main>
+
+    <!-- Tiroir de personnalisation -->
+    <div id="customize-overlay" onclick="closeCustomizeDrawer()" class="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm hidden opacity-0 transition-opacity duration-300"></div>
+    <aside id="customize-drawer" class="fixed top-0 right-0 z-50 h-full w-80 max-w-full bg-card border-l border-subtle shadow-2xl transform translate-x-full transition-transform duration-300 p-6 flex flex-col gap-6">
+        <div class="flex items-center justify-between">
+            <h2 class="font-display font-semibold text-lg">Personnaliser</h2>
+            <button onclick="closeCustomizeDrawer()" class="p-1.5 rounded-full hover:bg-black/5 text-secondary">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <div>
+            <p class="text-xs font-medium text-secondary uppercase tracking-wider mb-3">Thème de couleur</p>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="setTheme('minimaliste')" class="p-3 rounded-xl border border-subtle text-left hover:border-current transition-colors">
+                    <div class="w-full h-6 rounded-md bg-[#F9F9F8] border border-[#EAEAE8] mb-2"></div>
+                    <span class="text-xs font-medium">Minimaliste</span>
+                </button>
+                <button onclick="setTheme('chaleureux')" class="p-3 rounded-xl border border-subtle text-left hover:border-current transition-colors">
+                    <div class="w-full h-6 rounded-md bg-[#F6F1EB] border border-[#E5DCD3] mb-2 flex items-center justify-end px-1"><span class="w-3 h-3 rounded-full bg-[#B86B4B]"></span></div>
+                    <span class="text-xs font-medium">Chaleureux</span>
+                </button>
+                <button onclick="setTheme('sauge')" class="p-3 rounded-xl border border-subtle text-left hover:border-current transition-colors">
+                    <div class="w-full h-6 rounded-md bg-[#F2F5F2] border border-[#DCE3DC] mb-2 flex items-center justify-end px-1"><span class="w-3 h-3 rounded-full bg-[#3F5E4A]"></span></div>
+                    <span class="text-xs font-medium">Sauge</span>
+                </button>
+                <button onclick="setTheme('nocturne')" class="p-3 rounded-xl border border-subtle text-left hover:border-current transition-colors">
+                    <div class="w-full h-6 rounded-md bg-[#121212] border border-[#2A2A2A] mb-2 flex items-center justify-end px-1"><span class="w-3 h-3 rounded-full bg-[#F5F5F4]"></span></div>
+                    <span class="text-xs font-medium">Nocturne</span>
+                </button>
+            </div>
+        </div>
+
+        <div>
+            <p class="text-xs font-medium text-secondary uppercase tracking-wider mb-3">Typographie</p>
+            <div class="flex flex-col gap-2">
+                <button onclick="setFont('sans')" class="px-4 py-2.5 rounded-xl border border-subtle text-left text-sm hover:border-current transition-colors" style="font-family: 'Inter', sans-serif;">Moderne (Sans-serif)</button>
+                <button onclick="setFont('serif')" class="px-4 py-2.5 rounded-xl border border-subtle text-left text-sm hover:border-current transition-colors" style="font-family: 'Playfair Display', serif;">Élégant (Serif)</button>
+                <button onclick="setFont('mono')" class="px-4 py-2.5 rounded-xl border border-subtle text-left text-sm hover:border-current transition-colors" style="font-family: 'DM Mono', monospace;">Minimaliste (Mono)</button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Modale : Ajouter une envie -->
+    <div id="add-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+        <div class="bg-card border border-subtle rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="font-display font-semibold text-lg">Ajouter une envie</h2>
+                <button onclick="closeAddModal()" class="p-1.5 rounded-full hover:bg-black/5 text-secondary">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <form id="add-form" onsubmit="handleAddItem(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-secondary mb-1.5">Lien du produit (Optionnel)</label>
+                    <input type="url" id="item-url" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl border border-subtle bg-transparent text-sm focus:outline-none focus:ring-1 focus:ring-current">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-secondary mb-1.5">Titre de l'envie *</label>
+                    <input type="text" id="item-title" required maxlength="120" placeholder="Ex: Lampe de bureau minimaliste" class="w-full px-3.5 py-2.5 rounded-xl border border-subtle bg-transparent text-sm focus:outline-none focus:ring-1 focus:ring-current">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-secondary mb-1.5">Prix estimé (€)</label>
+                        <input type="number" id="item-price" min="0" step="1" placeholder="Ex: 49" class="w-full px-3.5 py-2.5 rounded-xl border border-subtle bg-transparent text-sm focus:outline-none focus:ring-1 focus:ring-current">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-secondary mb-1.5">Marchand / Note</label>
+                        <input type="text" id="item-merchant" maxlength="60" placeholder="Ex: HAY, Taille M..." class="w-full px-3.5 py-2.5 rounded-xl border border-subtle bg-transparent text-sm focus:outline-none focus:ring-1 focus:ring-current">
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 pt-1">
+                    <input type="checkbox" id="item-fav" class="rounded border-subtle">
+                    <label for="item-fav" class="text-sm text-secondary flex items-center gap-1 cursor-pointer">
+                        <i data-lucide="star" class="w-3.5 h-3.5"></i> Marquer comme coup de cœur
+                    </label>
+                </div>
+                <div class="pt-3 flex justify-end gap-2">
+                    <button type="button" onclick="closeAddModal()" class="px-4 py-2 rounded-full text-sm font-medium text-secondary hover:text-primary">Annuler</button>
+                    <button type="submit" class="px-5 py-2 rounded-full btn-accent text-sm font-medium shadow-sm">Ajouter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modale : Connexion Administrateur (Firebase Google Auth) -->
+    <div id="admin-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+        <div class="bg-card border border-subtle rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="font-display font-semibold text-lg">Espace Propriétaire</h2>
+                <button onclick="closeAdminModal()" class="p-1.5 rounded-full hover:bg-black/5 text-secondary">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <p class="text-xs text-secondary mb-5">Connectez-vous avec votre compte Google administrateur pour ajouter ou modifier des envies.</p>
+            <div class="flex flex-col gap-2.5">
+                <button type="button" onclick="handleGoogleLogin()" id="admin-submit-btn" class="w-full py-2.5 px-4 rounded-xl btn-accent text-sm font-medium shadow-sm flex items-center justify-center gap-2 transition-all">
+                    <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    <span>Se connecter avec Google</span>
+                </button>
+                <button type="button" onclick="closeAdminModal()" class="w-full py-2 rounded-xl text-sm font-medium text-secondary hover:text-primary">Annuler</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modale : Réserver un cadeau -->
+    <div id="reserve-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+        <div class="bg-card border border-subtle rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="font-display font-semibold text-lg">Réserver ce cadeau</h2>
+                <button onclick="closeReserveModal()" class="p-1.5 rounded-full hover:bg-black/5 text-secondary">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <p id="reserve-item-title" class="text-xs text-secondary mb-4 line-clamp-2"></p>
+            <form onsubmit="confirmReserve(event)" class="space-y-4">
+                <div>
+                    <label for="reserve-name" class="block text-xs font-medium text-secondary mb-1.5">Votre prénom ou nom</label>
+                    <input type="text" id="reserve-name" required maxlength="50" placeholder="Ex: Marie, Thomas..." class="w-full px-3.5 py-2.5 rounded-xl border border-subtle bg-transparent text-sm focus:outline-none focus:ring-1 focus:ring-current">
+                </div>
+                <div class="flex justify-end gap-2 pt-1">
+                    <button type="button" onclick="closeReserveModal()" class="px-4 py-2 rounded-full text-sm font-medium text-secondary hover:text-primary">Annuler</button>
+                    <button type="submit" class="px-5 py-2 rounded-full btn-accent text-sm font-medium shadow-sm">Valider</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full btn-accent text-sm font-medium shadow-lg flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-300 translate-y-4">
+        <i data-lucide="check" class="w-4 h-4"></i>
+        <span id="toast-msg">Message</span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, updateDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // REMPLACER PAR VOS CLÉS FIREBASE POUR LA MISE EN LIGNE SUR GITHUB PAGES :
+        const firebaseConfig = typeof __firebase_config !== 'undefined'
+            ? JSON.parse(__firebase_config)
+            : {
+                apiKey: "VOTRE_API_KEY",
+                authDomain: "VOTRE_PROJET.firebaseapp.com",
+                projectId: "VOTRE_PROJET",
+                storageBucket: "VOTRE_PROJET.appspot.com",
+                messagingSenderId: "000000000000",
+                appId: "1:000000000000:web:000000000000"
+            };
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'ma-wishlist-prod';
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const itemsCol = collection(db, 'artifacts', appId, 'public', 'data', 'wishlist_items');
+
+        let currentUser = null;
+        let state = {
+            isAdmin: false,
+            viewMode: 'guest', // Par défaut : Vue Proche pour les visiteurs
+            layout: 'grid',
+            filter: 'all',
+            reservingId: null,
+            items: []
+        };
+
+        const defaultItems = [
+            { id: "1", title: "Lampe portable Panthella 160", price: 155, merchant: "Louis Poulsen", note: "Coloris blanc opale", url: "#", image: "https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=800&q=80", favorite: true, reserved: false, reservedBy: "", createdAt: 1700000006 },
+            { id: "2", title: "Carafe à café Chemex 6 tasses", price: 54, merchant: "MaxiCoffee", note: "Collier en bois", url: "#", image: "https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=800&q=80", favorite: false, reserved: true, reservedBy: "Julie", createdAt: 1700000005 },
+            { id: "3", title: "Livre : Dieter Rams", price: 45, merchant: "Phaidon", note: "Édition reliée", url: "#", image: "https://images.unsplash.com/photo-1544947950-fa07a98d237f?auto=format&fit=crop&w=800&q=80", favorite: true, reserved: false, reservedBy: "", createdAt: 1700000004 }
+        ];
+
+        // Protection XSS : échappe les caractères HTML avant injection dans le DOM
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        // Validation d'URL : n'autorise que http:, https: ou #
+        function safeURL(url) {
+            if (!url || url === '#') return '#';
+            try {
+                const parsed = new URL(url);
+                return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '#';
+            } catch {
+                return '#';
+            }
+        }
+
+        function renderItems() {
+            const container = document.getElementById('wishlist-container');
+            const countEl = document.getElementById('items-count');
+
+            const filtered = state.items.filter(item => {
+                if (state.filter === 'favorite') return item.favorite;
+                if (state.filter === 'available') return state.viewMode === 'owner' ? true : !item.reserved;
+                return true;
+            });
+
+            countEl.textContent = `${state.items.length} envie${state.items.length > 1 ? 's' : ''}`;
+            container.className = state.layout === 'grid'
+                ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8"
+                : "flex flex-col gap-3";
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="col-span-full py-16 text-center text-secondary"><i data-lucide="inbox" class="w-8 h-8 mx-auto mb-3 opacity-50"></i><p>Aucune envie ne correspond à ce filtre.</p></div>`;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = filtered.map(item => {
+                const isReservedVisible = state.viewMode === 'guest' && item.reserved;
+                const safeTitle = escapeHTML(item.title);
+                const safeMerchant = escapeHTML(item.merchant);
+                const safeNote = escapeHTML(item.note);
+                const safeReservedBy = escapeHTML(item.reservedBy);
+                const safeLink = safeURL(item.url);
+                const safeImg = safeURL(item.image);
+                const safeId = escapeHTML(item.id);
+
+                if (state.layout === 'grid') {
+                    return `
+                        <article class="item-card group bg-card border border-subtle rounded-2xl overflow-hidden flex flex-col ${isReservedVisible ? 'opacity-70' : ''}">
+                            <div class="relative aspect-[4/3] overflow-hidden bg-black/5">
+                                <img src="${safeImg}" alt="${safeTitle}" loading="lazy" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" onerror="this.src='https://placehold.co/600x450/EAEAE8/6E6E6A?text=Image'">
+                                <div class="absolute top-3 left-3 flex gap-1.5">
+                                    ${item.favorite ? `<span class="w-7 h-7 rounded-full bg-white/90 text-amber-500 flex items-center justify-center shadow-sm"><i data-lucide="star" class="w-3.5 h-3.5 fill-current"></i></span>` : ''}
+                                    ${isReservedVisible ? `<span class="px-2.5 py-1 rounded-full bg-black/75 text-white text-xs font-medium flex items-center gap-1"><i data-lucide="check" class="w-3 h-3"></i> Réservé${safeReservedBy ? ` par ${safeReservedBy}` : ''}</span>` : ''}
+                                </div>
+                            </div>
+                            <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+                                <div>
+                                    <div class="flex items-start justify-between gap-3 mb-1">
+                                        <h3 class="font-medium text-base leading-snug line-clamp-2 ${isReservedVisible ? 'line-through text-secondary' : ''}">${safeTitle}</h3>
+                                        ${item.price ? `<span class="font-medium text-sm shrink-0">${escapeHTML(item.price)} €</span>` : ''}
+                                    </div>
+                                    <p class="text-xs text-secondary">${safeMerchant}${safeNote ? ` • ${safeNote}` : ''}</p>
+                                    ${isReservedVisible && safeReservedBy ? `<p class="text-xs font-medium text-primary mt-2 flex items-center gap-1"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Réservé par ${safeReservedBy}</p>` : ''}
+                                </div>
+                                <div class="flex items-center justify-between pt-3 border-t border-subtle">
+                                    <a href="${safeLink}" ${safeLink !== '#' ? 'target="_blank" rel="noopener noreferrer"' : 'onclick="event.preventDefault(); showToast(\'Aucun lien renseigné\')"'} class="text-xs font-medium text-secondary hover:text-primary flex items-center gap-1">
+                                        Voir <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+                                    </a>
+                                    ${state.viewMode === 'guest'
+                                        ? `<button onclick="handleReserveClick('${safeId}')" class="px-3.5 py-1.5 rounded-full text-xs font-medium ${item.reserved ? 'badge-subtle' : 'btn-accent'}">${item.reserved ? 'Annuler' : 'Réserver'}</button>`
+                                        : (state.isAdmin ? `<button onclick="toggleFavorite('${safeId}')" class="p-1.5 rounded-full hover:bg-black/5 text-secondary" aria-label="Coup de cœur"><i data-lucide="star" class="w-4 h-4 ${item.favorite ? 'fill-amber-400 text-amber-400' : ''}"></i></button>` : '')
+                                    }
+                                </div>
+                            </div>
+                        </article>
+                    `;
+                } else {
+                    return `
+                        <article class="item-card bg-card border border-subtle rounded-2xl p-3 sm:p-4 flex items-center gap-4 ${isReservedVisible ? 'opacity-70' : ''}">
+                            <img src="${safeImg}" alt="${safeTitle}" loading="lazy" class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover shrink-0 bg-black/5" onerror="this.src='https://placehold.co/200x200/EAEAE8/6E6E6A?text=Img'">
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-2 mb-0.5 flex-wrap">
+                                    ${item.favorite ? `<i data-lucide="star" class="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0"></i>` : ''}
+                                    <h3 class="font-medium text-sm sm:text-base truncate ${isReservedVisible ? 'line-through text-secondary' : ''}">${safeTitle}</h3>
+                                    ${isReservedVisible ? `<span class="inline-flex px-2 py-0.5 rounded-full badge-subtle text-[10px] font-medium">Réservé${safeReservedBy ? ` par ${safeReservedBy}` : ''}</span>` : ''}
+                                </div>
+                                <p class="text-xs text-secondary truncate">${safeMerchant}${safeNote ? ` • ${safeNote}` : ''}</p>
+                            </div>
+                            <div class="flex items-center gap-3 sm:gap-5 shrink-0">
+                                ${item.price ? `<span class="font-medium text-sm">${escapeHTML(item.price)} €</span>` : ''}
+                                ${state.viewMode === 'guest'
+                                    ? `<button onclick="handleReserveClick('${safeId}')" class="px-3.5 py-1.5 rounded-full text-xs font-medium ${item.reserved ? 'badge-subtle' : 'btn-accent'}">${item.reserved ? 'Annuler' : 'Réserver'}</button>`
+                                    : (state.isAdmin ? `<button onclick="toggleFavorite('${safeId}')" class="p-1.5 rounded-full hover:bg-black/5 text-secondary" aria-label="Coup de cœur"><i data-lucide="star" class="w-4 h-4 ${item.favorite ? 'fill-amber-400 text-amber-400' : ''}"></i></button>` : '')
+                                }
+                            </div>
+                        </article>
+                    `;
+                }
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function updateAdminUI() {
+            const toggle = document.getElementById('view-mode-toggle');
+            const addBtn = document.getElementById('add-item-btn');
+            const lockBtn = document.getElementById('admin-lock-btn');
+
+            if (state.isAdmin) {
+                toggle.classList.remove('hidden');
+                toggle.classList.add('flex');
+                addBtn.classList.remove('hidden');
+                addBtn.classList.add('flex');
+                lockBtn.innerHTML = `<i data-lucide="log-out" class="w-4 h-4"></i>`;
+                lockBtn.title = "Se déconnecter";
+            } else {
+                toggle.classList.add('hidden');
+                toggle.classList.remove('flex');
+                addBtn.classList.add('hidden');
+                addBtn.classList.remove('flex');
+                lockBtn.innerHTML = `<i data-lucide="lock" class="w-4 h-4"></i>`;
+                lockBtn.title = "Connexion Administrateur";
+                state.viewMode = 'guest';
+            }
+            lucide.createIcons();
+        }
+
+        function handleAdminButtonClick() {
+            if (state.isAdmin) {
+                handleAdminLogout();
+            } else {
+                const modal = document.getElementById('admin-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+        }
+
+        function closeAdminModal() {
+            const modal = document.getElementById('admin-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function handleGoogleLogin() {
+            const btn = document.getElementById('admin-submit-btn');
+            btn.disabled = true;
+            btn.innerHTML = `<span>Connexion...</span>`;
+            try {
+                const provider = new GoogleAuthProvider();
+                await signInWithPopup(auth, provider);
+                closeAdminModal();
+                setViewMode('owner');
+                showToast("Connecté avec Google !");
+            } catch (err) {
+                console.error("Erreur Google Auth :", err);
+                showToast("Connexion annulée ou non autorisée.");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i data-lucide="shield-check" class="w-4 h-4"></i><span>Se connecter avec Google</span>`;
+                lucide.createIcons();
+            }
+        }
+
+        async function handleAdminLogout() {
+            try {
+                await signOut(auth);
+                showToast("Déconnecté. Retour à la vue proche.");
+            } catch {
+                showToast("Erreur lors de la déconnexion.");
+            }
+        }
+
+        function setViewMode(mode) {
+            state.viewMode = mode;
+            const ownerBtn = document.getElementById('mode-owner');
+            const guestBtn = document.getElementById('mode-guest');
+            const indicator = document.getElementById('mode-indicator');
+            if (mode === 'owner') {
+                ownerBtn.className = "px-3 py-1.5 rounded-full transition-all btn-accent";
+                guestBtn.className = "px-3 py-1.5 rounded-full transition-all text-secondary hover:text-primary";
+                indicator.textContent = "• Mode Surprise actif";
+            } else {
+                guestBtn.className = "px-3 py-1.5 rounded-full transition-all btn-accent";
+                ownerBtn.className = "px-3 py-1.5 rounded-full transition-all text-secondary hover:text-primary";
+                indicator.textContent = "• Vue partagée (réservations visibles)";
+            }
+            renderItems();
+        }
+
+        function setLayout(layout) {
+            state.layout = layout;
+            document.getElementById('layout-grid').className = layout === 'grid' ? "p-1.5 rounded-full btn-accent" : "p-1.5 rounded-full text-secondary hover:text-primary";
+            document.getElementById('layout-list').className = layout === 'list' ? "p-1.5 rounded-full btn-accent" : "p-1.5 rounded-full text-secondary hover:text-primary";
+            renderItems();
+        }
+
+        function setFilter(filter) {
+            state.filter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.className = btn.dataset.filter === filter
+                    ? "filter-btn px-3 py-1.5 rounded-full btn-accent"
+                    : "filter-btn px-3 py-1.5 rounded-full text-secondary hover:text-primary";
+            });
+            renderItems();
+        }
+
+        async function handleReserveClick(id) {
+            const item = state.items.find(i => i.id === String(id));
+            if (!item) return;
+            if (item.reserved) {
+                try {
+                    if (currentUser) await updateDoc(doc(itemsCol, String(id)), { reserved: false, reservedBy: "" });
+                    else { item.reserved = false; item.reservedBy = ""; renderItems(); }
+                    showToast("Réservation annulée.");
+                } catch { showToast("Erreur lors de l'annulation."); }
+            } else {
+                state.reservingId = String(id);
+                document.getElementById('reserve-item-title').textContent = item.title;
+                document.getElementById('reserve-name').value = "";
+                const modal = document.getElementById('reserve-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                setTimeout(() => document.getElementById('reserve-name').focus(), 50);
+            }
+        }
+
+        function closeReserveModal() {
+            const modal = document.getElementById('reserve-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            state.reservingId = null;
+        }
+
+        async function confirmReserve(e) {
+            e.preventDefault();
+            const name = document.getElementById('reserve-name').value.trim();
+            if (!name || !state.reservingId) return;
+            const targetId = state.reservingId;
+            closeReserveModal();
+            try {
+                if (currentUser) await updateDoc(doc(itemsCol, String(targetId)), { reserved: true, reservedBy: name });
+                else {
+                    const item = state.items.find(i => i.id === String(targetId));
+                    if (item) { item.reserved = true; item.reservedBy = name; renderItems(); }
+                }
+                showToast(`Réservé par ${name} !`);
+            } catch { showToast("Erreur lors de la réservation."); }
+        }
+
+        async function toggleFavorite(id) {
+            if (!state.isAdmin) return;
+            const item = state.items.find(i => i.id === String(id));
+            if (!item) return;
+            try {
+                if (currentUser) await updateDoc(doc(itemsCol, String(id)), { favorite: !item.favorite });
+                else { item.favorite = !item.favorite; renderItems(); }
+            } catch { showToast("Erreur de mise à jour."); }
+        }
+
+        function openCustomizeDrawer() {
+            const overlay = document.getElementById('customize-overlay');
+            const drawer = document.getElementById('customize-drawer');
+            overlay.classList.remove('hidden');
+            setTimeout(() => { overlay.classList.remove('opacity-0'); drawer.classList.remove('translate-x-full'); }, 10);
+        }
+
+        function closeCustomizeDrawer() {
+            const overlay = document.getElementById('customize-overlay');
+            const drawer = document.getElementById('customize-drawer');
+            overlay.classList.add('opacity-0');
+            drawer.classList.add('translate-x-full');
+            setTimeout(() => overlay.classList.add('hidden'), 300);
+        }
+
+        function setTheme(theme) {
+            document.body.setAttribute('data-theme', theme);
+            const header = document.getElementById('app-header');
+            const bgMap = {
+                minimaliste: 'rgba(249, 249, 248, 0.88)',
+                chaleureux: 'rgba(246, 241, 235, 0.88)',
+                sauge: 'rgba(242, 245, 242, 0.88)',
+                nocturne: 'rgba(18, 18, 18, 0.88)'
+            };
+            header.style.backgroundColor = bgMap[theme] || bgMap.minimaliste;
+            showToast(`Thème « ${theme} » appliqué`);
+        }
+
+        function setFont(font) { document.body.setAttribute('data-font', font); }
+
+        function openAddModal() {
+            const modal = document.getElementById('add-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeAddModal() {
+            const modal = document.getElementById('add-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.getElementById('add-form').reset();
+        }
+
+        async function handleAddItem(e) {
+            e.preventDefault();
+            const newId = String(Date.now());
+            const newItem = {
+                id: newId,
+                title: document.getElementById('item-title').value.trim(),
+                price: document.getElementById('item-price').value || null,
+                merchant: document.getElementById('item-merchant').value.trim() || "Web",
+                note: "",
+                url: safeURL(document.getElementById('item-url').value.trim()),
+                image: "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=800&q=80",
+                favorite: document.getElementById('item-fav').checked,
+                reserved: false,
+                reservedBy: "",
+                createdAt: Date.now()
+            };
+            closeAddModal();
+            try {
+                if (currentUser) await setDoc(doc(itemsCol, newId), newItem);
+                else { state.items.unshift(newItem); renderItems(); }
+                showToast("Nouvelle envie ajoutée !");
+            } catch { showToast("Erreur lors de l'ajout."); }
+        }
+
+        // Copie moderne du lien (compatible iOS Safari, Chrome, Firefox, Edge, Brave)
+        async function shareList() {
+            const url = window.location.href;
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(url);
+                } else {
+                    const input = document.createElement('input');
+                    input.value = url;
+                    document.body.appendChild(input);
+                    input.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(input);
+                }
+                showToast("Lien copié dans le presse-papier !");
+            } catch {
+                showToast("Impossible de copier le lien.");
+            }
+        }
+
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('opacity-0', 'translate-y-4');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => toast.classList.add('opacity-0', 'translate-y-4'), 2500);
+        }
+
+        async function initApp() {
+            let unsubscribeSnapshot = null;
+
+            onAuthStateChanged(auth, async (user) => {
+                if (!user) {
+                    // Aucun utilisateur : on connecte automatiquement en anonyme pour les proches
+                    try {
+                        await signInAnonymously(auth);
+                    } catch {
+                        state.items = [...defaultItems];
+                        updateAdminUI();
+                        renderItems();
+                    }
+                    return;
+                }
+
+                currentUser = user;
+                // Un utilisateur connecté par email (non anonyme) est l'administrateur
+                state.isAdmin = !user.isAnonymous;
+                updateAdminUI();
+                setViewMode(state.isAdmin ? 'owner' : 'guest');
+
+                if (unsubscribeSnapshot) unsubscribeSnapshot();
+                let initialized = false;
+                unsubscribeSnapshot = onSnapshot(itemsCol, async (snapshot) => {
+                    if (snapshot.empty && !initialized) {
+                        initialized = true;
+                        for (const item of defaultItems) await setDoc(doc(itemsCol, item.id), item);
+                        return;
+                    }
+                    initialized = true;
+                    const loaded = [];
+                    snapshot.forEach(d => loaded.push({ id: d.id, ...d.data() }));
+                    loaded.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                    state.items = loaded;
+                    renderItems();
+                }, () => {
+                    state.items = [...defaultItems];
+                    renderItems();
+                });
+            });
+        }
+
+        Object.assign(window, {
+            setViewMode, setLayout, setFilter, handleReserveClick, closeReserveModal,
+            confirmReserve, toggleFavorite, openCustomizeDrawer, closeCustomizeDrawer,
+            setTheme, setFont, openAddModal, closeAddModal, handleAddItem, shareList, showToast,
+            handleAdminButtonClick, closeAdminModal, handleGoogleLogin, handleAdminLogout
+        });
+
+        lucide.createIcons();
+        initApp();
+    </script>
+</body>
+</html>
