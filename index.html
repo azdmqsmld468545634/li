@@ -362,6 +362,7 @@
             layout: 'grid',
             filter: 'all',
             reservingId: null,
+            pendingClipperData: null,
             items: []
         };
 
@@ -720,25 +721,46 @@
                 showToast("Connexion Firebase indisponible : envie non enregistrée.");
                 return;
             }
+            const clip = state.pendingClipperData || {};
             const newId = String(Date.now());
             const newItem = {
                 id: newId,
                 title: document.getElementById('item-title').value.trim(),
                 price: document.getElementById('item-price').value || null,
                 merchant: document.getElementById('item-merchant').value.trim() || "Web",
-                note: "",
+                note: clip.note || "",
                 url: safeURL(document.getElementById('item-url').value.trim()),
-                image: "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=800&q=80",
+                image: safeURL(clip.image) !== '#'
+                    ? safeURL(clip.image)
+                    : "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=800&q=80",
                 favorite: document.getElementById('item-fav').checked,
                 reserved: false,
                 reservedBy: "",
                 createdAt: Date.now()
             };
+            state.pendingClipperData = null;
             try {
                 await setDoc(doc(itemsCol, newId), newItem);
                 closeAddModal();
                 showToast("Nouvelle envie ajoutée !");
             } catch (err) { showFirestoreError("ajout de l'envie", err); }
+        }
+
+        function checkUrlAddParams() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('add') !== '1') return;
+
+            document.getElementById('item-title').value = params.get('title') || '';
+            document.getElementById('item-price').value = params.get('price') || '';
+            document.getElementById('item-merchant').value = params.get('merchant') || '';
+            document.getElementById('item-url').value = params.get('url') || '';
+            document.getElementById('item-fav').checked = params.get('fav') === '1';
+            state.pendingClipperData = {
+                image: params.get('image') || '',
+                note: params.get('note') || ''
+            };
+            openAddModal();
+            window.history.replaceState({}, document.title, window.location.pathname);
         }
 
         // Copie moderne du lien (compatible iOS Safari, Chrome, Firefox, Edge, Brave)
@@ -850,6 +872,7 @@
 
         lucide.createIcons();
         initApp();
+        checkUrlAddParams();
     </script>
 </body>
 </html>
